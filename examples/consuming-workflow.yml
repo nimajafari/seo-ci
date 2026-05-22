@@ -1,0 +1,74 @@
+# Example: how a downstream repo wires seo-ci into its deploy pipeline.
+#
+# Drop this in your repo as .github/workflows/deploy.yml (adapt to taste).
+# It runs the seo-ci gates in two phases around your own deploy:
+#   1. pre-deploy gates against the build artifact (blocking),
+#   2. your deploy,
+#   3. post-deploy gates against the live site (blocking).
+#
+# Pin `@v1` to a tag/SHA you trust.
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # 1. Gate the BUILD before anything ships.
+  pre-deploy:
+    uses: nimajafari/seo-ci/.github/workflows/seo-gates.yml@v1
+    with:
+      run-post-deploy: false
+      strict: false
+      # Validate the robots.txt and sitemap you are about to publish.
+      robots: ./public/robots.txt
+      robots-allowed: |
+        /products/flagship-widget
+        /blog/launch-post
+      robots-blocked: |
+        /admin/
+        /cart/
+      sitemap: ./public/sitemap.xml
+      # Validate structured data on the built HTML.
+      jsonld-urls: |
+        ./public/products/flagship-widget/index.html
+        ./public/blog/launch-post/index.html
+      jsonld-consistency: true
+      # Enforce Core Web Vitals from a Lighthouse report you generated in CI.
+      lighthouse-report: ./lhr.json
+      lcp-budget: "2500"
+      cls-budget: "0.1"
+
+  # 2. Your actual deploy. Only runs if the pre-deploy gates passed.
+  deploy:
+    needs: pre-deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to production
+        run: ./scripts/deploy.sh   # <- your deploy
+
+  # 3. Gate PRODUCTION after the deploy lands.
+  post-deploy:
+    needs: deploy
+    uses: nimajafari/seo-ci/.github/workflows/seo-gates.yml@v1
+    with:
+      run-pre-deploy: false
+      base-url: https://www.example.com
+      smoke-urls: |
+        /
+        /products/flagship-widget
+        /blog/launch-post
+      expected-robots-hash: ${{ vars.ROBOTS_SHA256 }}
+      canonical-urls: |
+        https://www.example.com/products/flagship-widget
+        https://www.example.com/blog/launch-post
+      redirect-routes: |
+        http://example.com/         -> https://www.example.com/
+        https://example.com/        -> https://www.example.com/
+        https://www.example.com/old -> https://www.example.com/new
+      max-redirect-hops: "1"

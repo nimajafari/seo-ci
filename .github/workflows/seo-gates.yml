@@ -1,0 +1,193 @@
+name: seo-gates
+
+# Reusable workflow that composes the seo-ci gates into two blocking phases:
+#   * pre-deploy  — validate-robots + audit-sitemap + validate-jsonld +
+#                   lighthouse-budgets, run against your BUILD.
+#   * post-deploy — post-deploy-smoke + assert-canonicals + check-redirect-chains,
+#                   run against PRODUCTION.
+#
+# Call it once with run-post-deploy=false before you deploy, and again with
+# run-pre-deploy=false after you deploy (passing the production base-url). Each
+# step is skipped unless you provide the input it needs, so you only pay for the
+# gates you configure. See examples/consuming-workflow.yml.
+
+on:
+  workflow_call:
+    inputs:
+      run-pre-deploy:
+        description: "Run the pre-deploy (build) gates."
+        type: boolean
+        default: true
+      run-post-deploy:
+        description: "Run the post-deploy (production) gates."
+        type: boolean
+        default: true
+      strict:
+        description: "Treat warnings as errors across all gates."
+        type: boolean
+        default: false
+      user-agent:
+        type: string
+        default: "Googlebot"
+
+      # ---- pre-deploy inputs ----
+      robots:
+        description: "robots.txt path or URL (validate-robots)."
+        type: string
+        default: ""
+      robots-allowed:
+        description: "URLs/paths that must be crawlable."
+        type: string
+        default: ""
+      robots-blocked:
+        description: "URLs/paths that must be blocked."
+        type: string
+        default: ""
+      sitemap:
+        description: "Sitemap URL or path (audit-sitemap)."
+        type: string
+        default: ""
+      sitemap-sample:
+        type: string
+        default: "50"
+      jsonld-urls:
+        description: "URLs or HTML files to validate JSON-LD on (newline separated)."
+        type: string
+        default: ""
+      jsonld-consistency:
+        type: boolean
+        default: false
+      lighthouse-report:
+        description: "Path to an existing Lighthouse JSON report (report mode)."
+        type: string
+        default: ""
+      lighthouse-urls:
+        description: "URLs to collect with lhci (collection mode; needs Chrome)."
+        type: string
+        default: ""
+      lcp-budget:
+        type: string
+        default: "2500"
+      inp-budget:
+        type: string
+        default: "200"
+      cls-budget:
+        type: string
+        default: "0.1"
+      ttfb-budget:
+        type: string
+        default: "800"
+
+      # ---- post-deploy inputs ----
+      base-url:
+        description: "Production base URL (post-deploy-smoke)."
+        type: string
+        default: ""
+      smoke-urls:
+        description: "Critical URLs to smoke-test, relative to base-url."
+        type: string
+        default: ""
+      expected-robots-hash:
+        description: "Expected sha256 of the production robots.txt."
+        type: string
+        default: ""
+      canonical-urls:
+        description: "URLs to assert canonicals on (assert-canonicals)."
+        type: string
+        default: ""
+      redirect-routes:
+        description: "`from -> to` routes to check (check-redirect-chains)."
+        type: string
+        default: ""
+      max-redirect-hops:
+        type: string
+        default: "1"
+
+# Pin the action versions to the same ref consumers pin the workflow to.
+jobs:
+  pre-deploy-gates:
+    if: ${{ inputs.run-pre-deploy }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: validate-robots
+        if: ${{ inputs.robots != '' }}
+        uses: nimajafari/seo-ci/actions/validate-robots@v1
+        with:
+          robots: ${{ inputs.robots }}
+          allowed: ${{ inputs.robots-allowed }}
+          blocked: ${{ inputs.robots-blocked }}
+          user-agent: ${{ inputs.user-agent }}
+          strict: ${{ inputs.strict }}
+
+      - name: audit-sitemap
+        if: ${{ inputs.sitemap != '' }}
+        uses: nimajafari/seo-ci/actions/audit-sitemap@v1
+        with:
+          sitemap: ${{ inputs.sitemap }}
+          sample: ${{ inputs.sitemap-sample }}
+          user-agent: ${{ inputs.user-agent }}
+          strict: ${{ inputs.strict }}
+
+      - name: validate-jsonld
+        if: ${{ inputs.jsonld-urls != '' }}
+        uses: nimajafari/seo-ci/actions/validate-jsonld@v1
+        with:
+          urls: ${{ inputs.jsonld-urls }}
+          consistency: ${{ inputs.jsonld-consistency }}
+          strict: ${{ inputs.strict }}
+
+      - name: lighthouse-budgets
+        if: ${{ inputs.lighthouse-report != '' || inputs.lighthouse-urls != '' }}
+        uses: nimajafari/seo-ci/actions/lighthouse-budgets@v1
+        with:
+          report: ${{ inputs.lighthouse-report }}
+          urls: ${{ inputs.lighthouse-urls }}
+          lcp-budget: ${{ inputs.lcp-budget }}
+          inp-budget: ${{ inputs.inp-budget }}
+          cls-budget: ${{ inputs.cls-budget }}
+          ttfb-budget: ${{ inputs.ttfb-budget }}
+          strict: ${{ inputs.strict }}
+          report-path: lighthouse-report.json
+
+      - name: Upload Lighthouse report
+        if: ${{ always() && (inputs.lighthouse-report != '' || inputs.lighthouse-urls != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: lighthouse-report.json
+          if-no-files-found: ignore
+
+  post-deploy-gates:
+    # Run when post-deploy is enabled AND pre-deploy either passed or was skipped
+    # (a post-deploy-only invocation) — but never after pre-deploy FAILED.
+    if: ${{ always() && inputs.run-post-deploy && (needs.pre-deploy-gates.result == 'success' || needs.pre-deploy-gates.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    # When both phases run in one call, gate production checks behind the build checks.
+    needs: pre-deploy-gates
+    steps:
+      - name: post-deploy-smoke
+        if: ${{ inputs.base-url != '' }}
+        uses: nimajafari/seo-ci/actions/post-deploy-smoke@v1
+        with:
+          base-url: ${{ inputs.base-url }}
+          urls: ${{ inputs.smoke-urls }}
+          expected-hash: ${{ inputs.expected-robots-hash }}
+          user-agent: ${{ inputs.user-agent }}
+          strict: ${{ inputs.strict }}
+
+      - name: assert-canonicals
+        if: ${{ inputs.canonical-urls != '' }}
+        uses: nimajafari/seo-ci/actions/assert-canonicals@v1
+        with:
+          urls: ${{ inputs.canonical-urls }}
+          user-agent: ${{ inputs.user-agent }}
+          strict: ${{ inputs.strict }}
+
+      - name: check-redirect-chains
+        if: ${{ inputs.redirect-routes != '' }}
+        uses: nimajafari/seo-ci/actions/check-redirect-chains@v1
+        with:
+          routes: ${{ inputs.redirect-routes }}
+          max-hops: ${{ inputs.max-redirect-hops }}
+          user-agent: ${{ inputs.user-agent }}
+          strict: ${{ inputs.strict }}

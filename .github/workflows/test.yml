@@ -1,0 +1,208 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  BASE: http://127.0.0.1:8099
+
+jobs:
+  # Unit tests, types, lint, and a check that the committed bundles are current.
+  lint-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm run test
+      - name: Bundle actions
+        run: npm run build
+      - name: Verify committed dist is up to date
+        run: |
+          if ! git diff --quiet -- 'actions/*/dist'; then
+            echo "::error::Bundled dist/ is out of date. Run 'npm run build' and commit the result."
+            git --no-pager diff --stat -- 'actions/*/dist'
+            exit 1
+          fi
+
+  # Every gate must PASS against fixtures/good.
+  integration-positive:
+    runs-on: ubuntu-latest
+    needs: lint-test-build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Start fixture server
+        run: |
+          node scripts/serve-fixtures.mjs &
+          for i in $(seq 1 40); do
+            curl -sf "$BASE/good/robots.txt" >/dev/null && break
+            sleep 0.25
+          done
+
+      - name: validate-robots (good)
+        uses: ./actions/validate-robots
+        with:
+          robots: ${{ env.BASE }}/good/robots.txt
+          allowed: |
+            /products/widget
+            /blog/post
+          blocked: |
+            /admin/secret
+            /cart/checkout
+
+      - name: audit-sitemap (good)
+        uses: ./actions/audit-sitemap
+        with:
+          sitemap: ${{ env.BASE }}/good/sitemap.xml
+          sample: "0"
+
+      - name: assert-canonicals (good)
+        uses: ./actions/assert-canonicals
+        with:
+          urls: |
+            ${{ env.BASE }}/good/page-1.html
+            ${{ env.BASE }}/good/page-2.html
+            ${{ env.BASE }}/good/page-3.html
+
+      - name: check-redirect-chains (good)
+        uses: ./actions/check-redirect-chains
+        with:
+          routes: |
+            ${{ env.BASE }}/good/old-page -> ${{ env.BASE }}/good/page-1.html
+          max-hops: "1"
+
+      - name: validate-jsonld (good)
+        uses: ./actions/validate-jsonld
+        with:
+          consistency: "true"
+          urls: |
+            ${{ env.BASE }}/good/page-1.html
+            ${{ env.BASE }}/good/page-2.html
+            ${{ env.BASE }}/good/page-3.html
+
+      - name: lighthouse-budgets (good, report mode)
+        uses: ./actions/lighthouse-budgets
+        with:
+          report: fixtures/good/lhr-good.json
+
+      - name: post-deploy-smoke (good)
+        uses: ./actions/post-deploy-smoke
+        with:
+          base-url: ${{ env.BASE }}/good
+          urls: |
+            page-1.html
+            page-2.html
+
+  # Every gate must FAIL against fixtures/broken — a gate that can't fail is theater.
+  integration-negative:
+    runs-on: ubuntu-latest
+    needs: lint-test-build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Start fixture server
+        run: |
+          node scripts/serve-fixtures.mjs &
+          for i in $(seq 1 40); do
+            curl -sf "$BASE/broken/robots.txt" >/dev/null && break
+            sleep 0.25
+          done
+
+      - name: validate-robots (broken)
+        id: robots
+        continue-on-error: true
+        uses: ./actions/validate-robots
+        with:
+          robots: ${{ env.BASE }}/broken/robots.txt
+          allowed: /products/widget
+
+      - name: audit-sitemap (broken)
+        id: sitemap
+        continue-on-error: true
+        uses: ./actions/audit-sitemap
+        with:
+          sitemap: ${{ env.BASE }}/broken/sitemap.xml
+          sample: "0"
+
+      - name: assert-canonicals (broken)
+        id: canonicals
+        continue-on-error: true
+        uses: ./actions/assert-canonicals
+        with:
+          urls: |
+            ${{ env.BASE }}/broken/canonical-conflict.html
+            ${{ env.BASE }}/broken/canonical-missing.html
+
+      - name: check-redirect-chains (broken)
+        id: redirects
+        continue-on-error: true
+        uses: ./actions/check-redirect-chains
+        with:
+          routes: |
+            ${{ env.BASE }}/broken/hop-a -> ${{ env.BASE }}/broken/page-final.html
+          max-hops: "1"
+
+      - name: validate-jsonld (broken)
+        id: jsonld
+        continue-on-error: true
+        uses: ./actions/validate-jsonld
+        with:
+          consistency: "true"
+          urls: |
+            ${{ env.BASE }}/broken/jsonld-invalid.html
+            ${{ env.BASE }}/broken/jsonld-bad-shape.html
+            ${{ env.BASE }}/broken/jsonld-inconsistent.html
+
+      - name: lighthouse-budgets (broken, report mode)
+        id: lighthouse
+        continue-on-error: true
+        uses: ./actions/lighthouse-budgets
+        with:
+          report: fixtures/broken/lhr-bad.json
+
+      - name: post-deploy-smoke (broken)
+        id: smoke
+        continue-on-error: true
+        uses: ./actions/post-deploy-smoke
+        with:
+          base-url: ${{ env.BASE }}/broken
+          urls: |
+            noindex-page.html
+
+      - name: Assert every gate failed
+        run: |
+          fail=0
+          assert_failed() {
+            if [ "$1" != "failure" ]; then
+              echo "::error::$2 was expected to FAIL but its outcome was '$1'"
+              fail=1
+            else
+              echo "✓ $2 correctly failed"
+            fi
+          }
+          assert_failed "${{ steps.robots.outcome }}"     validate-robots
+          assert_failed "${{ steps.sitemap.outcome }}"    audit-sitemap
+          assert_failed "${{ steps.canonicals.outcome }}" assert-canonicals
+          assert_failed "${{ steps.redirects.outcome }}"  check-redirect-chains
+          assert_failed "${{ steps.jsonld.outcome }}"     validate-jsonld
+          assert_failed "${{ steps.lighthouse.outcome }}" lighthouse-budgets
+          assert_failed "${{ steps.smoke.outcome }}"      post-deploy-smoke
+          exit $fail

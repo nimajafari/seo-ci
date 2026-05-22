@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A sitemap index that points at one child urlset, to exercise recursion. -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>http://seo-ci.test/good/sitemap-pages.xml</loc>
+    <lastmod>2026-03-20</lastmod>
+  </sitemap>
+</sitemapindex>

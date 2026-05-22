@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Espresso Machine</title>
+    <link rel="canonical" href="http://seo-ci.test/broken/jsonld-inconsistent.html" />
+    <!-- Structurally valid Product, but the name describes a product that is
+         nowhere in the rendered body — markup that lies about the page. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": "Gold-Plated Diamond Espresso Machine",
+        "offers": { "@type": "Offer", "price": "999999.00", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Basic Drip Coffee Maker</h1>
+    <p>A simple, affordable drip coffee maker for everyday brewing.</p>
+  </body>
+</html>

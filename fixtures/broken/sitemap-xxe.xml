@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A classic XXE payload: an external entity that tries to read a local file.
+     The hardened parser must REFUSE this outright (DOCTYPE/ENTITY rejected). -->
+<!DOCTYPE urlset [
+  <!ENTITY xxe SYSTEM "file:///etc/passwd">
+]>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>http://seo-ci.test/&xxe;</loc></url>
+</urlset>

@@ -1,0 +1,58 @@
+name: "Post-deploy smoke"
+description: >-
+  SEO deploy gate run AGAINST PRODUCTION after deploy: assert robots.txt is
+  reachable, text/plain, and not a catch-all block for Googlebot; that critical
+  URLs return the right status; and that no stray noindex or staging-canonical
+  leaked. Catches build-artifact-vs-production drift.
+author: "Nima Jafari"
+
+branding:
+  icon: "check-circle"
+  color: "green"
+
+inputs:
+  base-url:
+    description: "Production base URL, e.g. https://www.example.com"
+    required: true
+  urls:
+    description: >-
+      Critical URLs to verify, relative to base-url or absolute. One per line;
+      `url` expects 200, or `url -> 404` to assert a specific status.
+    required: false
+    default: ""
+  expected-hash:
+    description: "Expected sha256 (hex) of the production robots.txt body. Mismatch = drift."
+    required: false
+    default: ""
+  also-check:
+    description: "Alternate host base URLs to also verify for a robots catch-all (one per line)."
+    required: false
+    default: ""
+  user-agent:
+    description: "User-agent to evaluate as."
+    required: false
+    default: "Googlebot"
+  strict:
+    description: "Treat warnings as errors."
+    required: false
+    default: "false"
+  report-path:
+    description: "Optional path to write the JSON report to."
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "true when the gate passed."
+  errors:
+    description: "Number of error-severity findings."
+  warnings:
+    description: "Number of warning-severity findings."
+  notices:
+    description: "Number of notice-severity findings."
+  report:
+    description: "The full JSON report."
+
+runs:
+  using: "node20"
+  main: "dist/index.js"

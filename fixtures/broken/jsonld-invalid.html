@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Invalid JSON-LD</title>
+    <link rel="canonical" href="http://seo-ci.test/broken/jsonld-invalid.html" />
+    <!-- Trailing comma + unquoted key: not valid JSON. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: "Broken Widget",
+        "offers": { "@type": "Offer", "price": "9.99", },
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Broken Widget</h1>
+  </body>
+</html>

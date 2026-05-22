@@ -1,0 +1,46 @@
+{
+  "requestedUrl": "http://seo-ci.test/broken/page-final.html",
+  "finalUrl": "http://seo-ci.test/broken/page-final.html",
+  "lighthouseVersion": "12.2.1",
+  "fetchTime": "2026-04-04T12:00:00.000Z",
+  "audits": {
+    "largest-contentful-paint": {
+      "id": "largest-contentful-paint",
+      "title": "Largest Contentful Paint",
+      "numericValue": 4230,
+      "numericUnit": "millisecond",
+      "score": 0.21
+    },
+    "cumulative-layout-shift": {
+      "id": "cumulative-layout-shift",
+      "title": "Cumulative Layout Shift",
+      "numericValue": 0.27,
+      "numericUnit": "unitless",
+      "score": 0.34
+    },
+    "interaction-to-next-paint": {
+      "id": "interaction-to-next-paint",
+      "title": "Interaction to Next Paint",
+      "numericValue": 540,
+      "numericUnit": "millisecond",
+      "score": 0.3
+    },
+    "server-response-time": {
+      "id": "server-response-time",
+      "title": "Initial server response time",
+      "numericValue": 1300,
+      "numericUnit": "millisecond",
+      "score": 0.4
+    },
+    "total-blocking-time": {
+      "id": "total-blocking-time",
+      "title": "Total Blocking Time",
+      "numericValue": 610,
+      "numericUnit": "millisecond",
+      "score": 0.25
+    }
+  },
+  "categories": {
+    "performance": { "id": "performance", "title": "Performance", "score": 0.36 }
+  }
+}

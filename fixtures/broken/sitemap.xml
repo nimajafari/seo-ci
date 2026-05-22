@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every <url> here carries a different planted defect. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- 404: listed in the sitemap but does not exist. -->
+  <url>
+    <loc>http://seo-ci.test/broken/missing.html</loc>
+    <lastmod>2026-04-01</lastmod>
+  </url>
+  <!-- noindex: in the sitemap yet asks not to be indexed. -->
+  <url>
+    <loc>http://seo-ci.test/broken/noindex-page.html</loc>
+    <lastmod>2026-04-02</lastmod>
+  </url>
+  <!-- canonical points elsewhere: the sitemap URL isn't the canonical one. -->
+  <url>
+    <loc>http://seo-ci.test/broken/wrong-canonical.html</loc>
+    <lastmod>2026-04-03</lastmod>
+  </url>
+  <!-- invalid <lastmod>: not a W3C datetime. -->
+  <url>
+    <loc>http://seo-ci.test/broken/page-ok.html</loc>
+    <lastmod>last-tuesday</lastmod>
+  </url>
+  <!-- staging-host leak: a non-production URL escaped into the sitemap. -->
+  <url>
+    <loc>http://staging.example.com/leaked-product</loc>
+    <lastmod>2026-04-04</lastmod>
+  </url>
+</urlset>

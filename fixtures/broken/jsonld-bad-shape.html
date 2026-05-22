@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wrong-shaped JSON-LD</title>
+    <link rel="canonical" href="http://seo-ci.test/broken/jsonld-bad-shape.html" />
+    <!-- Valid JSON, valid @type, but a Product with no name and a price that
+         is an object instead of a string/number — fails schema validation. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "offers": {
+          "@type": "Offer",
+          "price": { "amount": "19.99" },
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <h1>A product with no name</h1>
+  </body>
+</html>

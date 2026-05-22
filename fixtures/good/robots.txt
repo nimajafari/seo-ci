@@ -1,0 +1,14 @@
+# seo-ci "good" fixture — a sane production robots.txt.
+# The whole site is crawlable except a couple of non-indexable areas.
+
+User-agent: *
+Disallow: /admin/
+Disallow: /cart/
+Disallow: /*?*sessionid=
+
+# A misbehaving scraper is blocked entirely — this is scoped to ONE agent,
+# so it must NOT be mistaken for a site-wide de-indexing.
+User-agent: EvilScraper
+Disallow: /
+
+Sitemap: http://seo-ci.test/good/sitemap.xml

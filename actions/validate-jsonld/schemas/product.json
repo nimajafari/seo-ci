@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "schema.org Product (subset)",
+  "type": "object",
+  "required": ["@type", "name"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "image": { "type": ["string", "array", "object"] },
+    "sku": { "type": ["string", "number"] },
+    "mpn": { "type": ["string", "number"] },
+    "brand": { "type": ["object", "string"] },
+    "offers": {
+      "type": ["object", "array"],
+      "properties": {
+        "@type": { "type": "string" },
+        "price": { "type": ["string", "number"] },
+        "priceCurrency": { "type": "string" },
+        "availability": { "type": "string" }
+      }
+    }
+  }
+}

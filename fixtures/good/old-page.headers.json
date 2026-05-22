@@ -1,0 +1,6 @@
+{
+  "status": 301,
+  "headers": {
+    "Location": "http://seo-ci.test/good/page-1.html"
+  }
+}

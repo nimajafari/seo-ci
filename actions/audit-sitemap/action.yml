@@ -1,0 +1,60 @@
+name: "Audit sitemap"
+description: >-
+  SEO deploy gate: recursively audit a sitemap (or sitemap-index) with a
+  hardened XML parser. Catches sitemap rot — 404s, noindex/blocked/redirecting
+  URLs, canonical mismatches, staging-host leaks, lying lastmods, and size
+  limits.
+author: "Nima Jafari"
+
+branding:
+  icon: "map"
+  color: "green"
+
+inputs:
+  sitemap:
+    description: "Sitemap file path or URL (sitemap-index is followed recursively)."
+    required: true
+  sample:
+    description: "How many URLs to sample per sitemap (0 = all)."
+    required: false
+    default: "50"
+  canonical-form:
+    description: "Trailing-slash policy for canonical matching: trailing_slash | no_trailing_slash | any."
+    required: false
+    default: "any"
+  max-redirect-hops:
+    description: "Allowed redirect hops for a sampled URL (0 = sitemap URLs must be terminal 200s)."
+    required: false
+    default: "0"
+  user-agent:
+    description: "User-agent used for fetching and robots evaluation."
+    required: false
+    default: "Googlebot"
+  robots:
+    description: "Optional robots.txt file path for robots-allowance checks in file mode (URL mode auto-fetches /robots.txt)."
+    required: false
+    default: ""
+  strict:
+    description: "Treat warnings as errors."
+    required: false
+    default: "false"
+  report-path:
+    description: "Optional path to write the JSON report to."
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "true when the gate passed."
+  errors:
+    description: "Number of error-severity findings."
+  warnings:
+    description: "Number of warning-severity findings."
+  notices:
+    description: "Number of notice-severity findings."
+  report:
+    description: "The full JSON report."
+
+runs:
+  using: "node20"
+  main: "dist/index.js"

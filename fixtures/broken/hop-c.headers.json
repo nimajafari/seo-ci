@@ -1,0 +1,4 @@
+{
+  "status": 301,
+  "headers": { "Location": "http://seo-ci.test/broken/page-final.html" }
+}

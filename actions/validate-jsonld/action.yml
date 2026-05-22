@@ -1,0 +1,44 @@
+name: "Validate JSON-LD"
+description: >-
+  SEO deploy gate: extract every JSON-LD block and assert it is valid JSON and a
+  valid schema.org shape (Product, Article, BreadcrumbList, Organization,
+  FAQPage). Optional consistency mode checks the markup describes data actually
+  on the page.
+author: "Nima Jafari"
+
+branding:
+  icon: "code"
+  color: "green"
+
+inputs:
+  urls:
+    description: "URLs or HTML file paths to check, one per line (JSON array accepted)."
+    required: true
+  consistency:
+    description: "Assert declared Product.name / Article.headline appear in the rendered body."
+    required: false
+    default: "false"
+  strict:
+    description: "Treat warnings as errors."
+    required: false
+    default: "false"
+  report-path:
+    description: "Optional path to write the JSON report to."
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "true when the gate passed."
+  errors:
+    description: "Number of error-severity findings."
+  warnings:
+    description: "Number of warning-severity findings."
+  notices:
+    description: "Number of notice-severity findings."
+  report:
+    description: "The full JSON report."
+
+runs:
+  using: "node20"
+  main: "dist/index.js"

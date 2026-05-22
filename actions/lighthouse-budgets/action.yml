@@ -1,0 +1,70 @@
+name: "Lighthouse budgets"
+description: >-
+  SEO/performance deploy gate: enforce Core Web Vitals budgets (LCP/INP/CLS/TTFB)
+  from a Lighthouse report. Evaluates an existing LHR JSON, or collects a fresh
+  one with @lhci/cli. Fails when a budget is exceeded.
+author: "Nima Jafari"
+
+branding:
+  icon: "activity"
+  color: "green"
+
+inputs:
+  report:
+    description: "Path to an existing Lighthouse JSON report (LHR). When set, skips collection."
+    required: false
+    default: ""
+  urls:
+    description: "URLs to collect with @lhci/cli (one per line). Used only when `report` is not set."
+    required: false
+    default: ""
+  lcp-budget:
+    description: "Largest Contentful Paint budget in ms (empty = skip)."
+    required: false
+    default: "2500"
+  inp-budget:
+    description: "Interaction to Next Paint budget in ms (empty = skip)."
+    required: false
+    default: "200"
+  cls-budget:
+    description: "Cumulative Layout Shift budget, unitless (empty = skip)."
+    required: false
+    default: "0.1"
+  ttfb-budget:
+    description: "Time To First Byte / server response budget in ms (empty = skip)."
+    required: false
+    default: "800"
+  runs:
+    description: "Number of lhci runs per URL (collection mode)."
+    required: false
+    default: "1"
+  output-dir:
+    description: "Directory lhci writes reports to (collection mode)."
+    required: false
+    default: ".lighthouseci"
+  strict:
+    description: "Treat warnings as errors."
+    required: false
+    default: "false"
+  report-path:
+    description: "Path to copy the evaluated LHR JSON to (for uploading as an artifact)."
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "true when the gate passed."
+  errors:
+    description: "Number of error-severity findings."
+  warnings:
+    description: "Number of warning-severity findings."
+  notices:
+    description: "Number of notice-severity findings."
+  report:
+    description: "The full JSON report."
+  lhr-path:
+    description: "Path to the Lighthouse JSON report that was evaluated."
+
+runs:
+  using: "node20"
+  main: "dist/index.js"

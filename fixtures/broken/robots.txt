@@ -1,0 +1,15 @@
+# seo-ci "broken" fixture — the classic catastrophe.
+# A staging robots.txt that disallows EVERYTHING under the catch-all agent
+# shipped to production. This de-indexes the entire site.
+
+User-agent: *
+Disallow: /
+
+# Rendering-blocking: crawlers can't fetch CSS/JS, so Google renders a broken
+# page. (Moot while everything is blocked, but flagged independently.)
+Disallow: /assets/
+
+# Aimed at Googlebot — Google ignores Crawl-delay and this is a smell.
+Crawl-delay: 10
+
+Sitemap: http://seo-ci.test/broken/sitemap.xml

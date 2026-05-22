@@ -1,0 +1,51 @@
+name: "Check redirect chains"
+description: >-
+  SEO deploy gate: walk redirects manually and assert each route reaches its
+  destination in a single hop ending at 200. Catches multi-hop chains
+  (http -> https -> www -> trailing-slash) that dilute signals and waste crawl
+  budget, plus loops and broken termini.
+author: "Nima Jafari"
+
+branding:
+  icon: "corner-down-right"
+  color: "green"
+
+inputs:
+  routes:
+    description: >-
+      Routes to check. One `from -> to` per line, where `to` is the expected
+      final URL (optional). `from` alone asserts a single hop to a 200. A JSON
+      array is also accepted.
+    required: true
+  max-hops:
+    description: "Maximum allowed redirect hops per route."
+    required: false
+    default: "1"
+  user-agent:
+    description: "User-agent used for fetching."
+    required: false
+    default: "Googlebot"
+  strict:
+    description: "Treat warnings as errors."
+    required: false
+    default: "false"
+  report-path:
+    description: "Optional path to write the JSON report to."
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "true when the gate passed."
+  errors:
+    description: "Number of error-severity findings."
+  warnings:
+    description: "Number of warning-severity findings."
+  notices:
+    description: "Number of notice-severity findings."
+  report:
+    description: "The full JSON report."
+
+runs:
+  using: "node20"
+  main: "dist/index.js"

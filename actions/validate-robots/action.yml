@@ -1,0 +1,67 @@
+name: "Validate robots.txt"
+description: >-
+  SEO deploy gate: assert robots.txt allow/deny rules with a wildcard-capable
+  parser. Catches the catch-all `Disallow: /` de-indexing catastrophe and proves
+  that business-critical URLs stay crawlable.
+author: "Nima Jafari"
+
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  robots:
+    description: "Path to a robots.txt file, or a URL to fetch it from."
+    required: true
+  allowed:
+    description: >-
+      URLs (or bare paths) that MUST be crawlable. One per line or comma
+      separated. Fails if any is blocked.
+    required: false
+    default: ""
+  blocked:
+    description: >-
+      URLs (or bare paths) that MUST be blocked. One per line or comma
+      separated. Fails if any is crawlable.
+    required: false
+    default: ""
+  user-agent:
+    description: "User-agent to evaluate rules as."
+    required: false
+    default: "Googlebot"
+  strict:
+    description: "Treat warnings as errors (fail the gate on any warning)."
+    required: false
+    default: "false"
+  allow-catchall-disallow:
+    description: >-
+      Opt in to a legitimate site-wide `Disallow: /` (e.g. a private app).
+      When false (default) a catch-all disallow is an error.
+    required: false
+    default: "false"
+  site-url:
+    description: >-
+      Origin used to resolve bare-path targets when `robots` is a local file
+      (e.g. https://example.com). Ignored when `robots` is a URL.
+    required: false
+    default: ""
+  report-path:
+    description: "Optional path to write the JSON report to."
+    required: false
+    default: ""
+
+outputs:
+  passed:
+    description: "true when the gate passed."
+  errors:
+    description: "Number of error-severity findings."
+  warnings:
+    description: "Number of warning-severity findings."
+  notices:
+    description: "Number of notice-severity findings."
+  report:
+    description: "The full JSON report."
+
+runs:
+  using: "node20"
+  main: "dist/index.js"

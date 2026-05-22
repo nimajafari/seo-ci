@@ -1,0 +1,4 @@
+{
+  "status": 302,
+  "headers": { "Location": "http://seo-ci.test/broken/hop-c" }
+}
