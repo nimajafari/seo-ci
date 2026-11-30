@@ -12,6 +12,9 @@
 - **Markup that lies** (consistency mode) — the JSON-LD declares a
   `Product.name` / `Article.headline` that doesn't appear in the rendered body.
   (`JSONLD_INCONSISTENT`)
+- **A URL that doesn't answer 200**, or a source that can't be loaded — it is
+  a failure, not a silent "no JSON-LD found". Other sources are still
+  validated. (`JSONLD_FETCH`)
 - Plus notices/warnings for nodes with no `@type` (`JSONLD_NO_TYPE`), unknown
   types with no shipped schema (`JSONLD_UNKNOWN_TYPE`), and pages with no
   JSON-LD at all (`JSONLD_NONE`).
@@ -49,6 +52,7 @@ Against build artifacts:
 | --- | --- | --- |
 | `urls` | — (required) | URLs or HTML file paths, one per line (JSON array accepted). |
 | `consistency` | `false` | Assert declared fields appear in the rendered body. |
+| `user-agent` | `Googlebot` | User-agent used when fetching URLs. |
 | `strict` | `false` | Treat warnings as errors. |
 | `report-path` | `""` | Write the JSON report to this path. |
 

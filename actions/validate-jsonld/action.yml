@@ -18,6 +18,10 @@ inputs:
     description: "Assert declared Product.name / Article.headline appear in the rendered body."
     required: false
     default: "false"
+  user-agent:
+    description: "User-agent used when fetching URLs."
+    required: false
+    default: "Googlebot"
   strict:
     description: "Treat warnings as errors."
     required: false
