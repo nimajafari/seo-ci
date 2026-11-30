@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-29
+
 ### Fixed
 
 - **audit-sitemap (file mode):** every URL in a local sitemap was reported as
@@ -68,3 +70,6 @@ All notable changes to this project are documented here. The format follows
 - Negative integration case for a robots.txt that answers 503, and a
   false-positive trap in the good fixtures (`max-image-preview:none`,
   `bingbot: noindex`).
+
+[Unreleased]: https://github.com/nimajafari/seo-ci/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/nimajafari/seo-ci/releases/tag/v1.0.0
