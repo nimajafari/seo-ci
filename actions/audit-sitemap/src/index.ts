@@ -1,12 +1,12 @@
 // audit-sitemap entrypoint.
-import { getString, getNumber, getBool, runAction } from "../../../src/lib/action";
+import { getString, getNumber, getBool, runAction, InputError } from "../../../src/lib/action";
 import { loadResource, isUrl } from "../../../src/lib/http";
 import type { CanonicalForm } from "../../../src/lib/url";
 import { auditSitemap } from "./audit";
 
 void runAction(async () => {
   const sitemap = getString("sitemap");
-  if (!sitemap) throw new Error("Input `sitemap` (file path or URL) is required");
+  if (!sitemap) throw new InputError("Input `sitemap` (file path or URL) is required");
 
   const sample = getNumber("sample", 50);
   const canonicalForm = (getString("canonical-form", "any") as CanonicalForm) || "any";

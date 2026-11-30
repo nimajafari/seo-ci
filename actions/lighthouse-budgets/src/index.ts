@@ -3,16 +3,9 @@
 //   * collect mode — spawn @lhci/cli to produce a fresh LHR, then evaluate it.
 import * as core from "@actions/core";
 import { readFileSync, writeFileSync } from "node:fs";
-import { getString, getList, getBool, getNumber, runAction } from "../../../src/lib/action";
+import { getString, getList, getBool, getNumber, getOptionalNumber, runAction, InputError } from "../../../src/lib/action";
 import { extractMetrics, evaluateBudgets, type Budgets, type Lhr } from "./budgets";
 import { collectLhr } from "./collect";
-
-function optionalBudget(name: string): number | undefined {
-  const raw = core.getInput(name).trim();
-  if (raw === "") return undefined;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : undefined;
-}
 
 void runAction(async () => {
   const reportInput = getString("report");
@@ -20,10 +13,10 @@ void runAction(async () => {
 
   // Defaults live in action.yml; an explicitly-empty input disables that budget.
   const budgets: Budgets = {
-    lcp: optionalBudget("lcp-budget"),
-    inp: optionalBudget("inp-budget"),
-    cls: optionalBudget("cls-budget"),
-    ttfb: optionalBudget("ttfb-budget"),
+    lcp: getOptionalNumber("lcp-budget"),
+    inp: getOptionalNumber("inp-budget"),
+    cls: getOptionalNumber("cls-budget"),
+    ttfb: getOptionalNumber("ttfb-budget"),
   };
 
   const strict = getBool("strict", false);
@@ -35,7 +28,7 @@ void runAction(async () => {
   } else if (urls.length > 0) {
     lhrPath = collectLhr(urls, { runs: getNumber("runs", 1), outputDir: getString("output-dir", ".lighthouseci") });
   } else {
-    throw new Error("Provide either `report` (a Lighthouse JSON path) or `urls` to collect");
+    throw new InputError("Provide either `report` (a Lighthouse JSON path) or `urls` to collect");
   }
 
   const raw = readFileSync(lhrPath, "utf8");

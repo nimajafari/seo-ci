@@ -1,12 +1,12 @@
 // check-redirect-chains entrypoint.
-import { getString, getNumber, getBool, parsePairs, runAction } from "../../../src/lib/action";
+import { getString, getNumber, getBool, parsePairs, runAction, InputError } from "../../../src/lib/action";
 import { Report } from "../../../src/lib/report";
 import { walkChain } from "./walk";
 import { evaluateChain } from "./chain";
 
 void runAction(async () => {
   const routes = parsePairs(getString("routes"), "from", "to");
-  if (routes.length === 0) throw new Error("Input `routes` is required (one `from -> to` per line)");
+  if (routes.length === 0) throw new InputError("Input `routes` is required (one `from -> to` per line)");
 
   const maxHops = getNumber("max-hops", 1);
   const userAgent = getString("user-agent", "Googlebot");
@@ -21,7 +21,7 @@ void runAction(async () => {
       // `to` may be relative to `from` (e.g. `http://example.com/old -> /new`).
       expectedTo = route.right ? new URL(route.right, route.left).toString() : undefined;
     } catch {
-      throw new Error(`Route "${route.left} -> ${route.right}" needs an absolute \`from\` URL`);
+      throw new InputError(`Route "${route.left} -> ${route.right}" needs an absolute \`from\` URL`);
     }
     evaluateChain(report, route.left, chain, { maxHops, expectedTo });
   }
