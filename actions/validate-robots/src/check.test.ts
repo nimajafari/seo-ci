@@ -91,3 +91,28 @@ describe("validate-robots: clean file", () => {
     expect(r.counts().errors).toBe(0);
   });
 });
+
+describe("robots.txt fetch status (RFC 9309)", () => {
+  it("fails on a 5xx — Google treats it as disallow-all", () => {
+    const r = checkRobots({ ...base, content: "<html>Bad gateway</html>", httpStatus: 503 });
+    expect(r.ok).toBe(false);
+    expect(r.findings.map((f) => f.code)).toEqual(["ROBOTS_SERVER_ERROR"]);
+  });
+
+  it("fails on a 429 the same way", () => {
+    expect(checkRobots({ ...base, content: "", httpStatus: 429 }).ok).toBe(false);
+  });
+
+  it("warns on a 404 and evaluates as allow-all without parsing the error page", () => {
+    const r = checkRobots({
+      ...base,
+      content: "User-agent: *\nDisallow: /\n", // must be ignored
+      httpStatus: 404,
+      blocked: ["/admin/"],
+    });
+    const codes = r.findings.map((f) => f.code);
+    expect(codes).toContain("ROBOTS_NOT_FOUND");
+    expect(codes).not.toContain("ROBOTS_CATCHALL_DISALLOW");
+    expect(codes).toContain("ROBOTS_BLOCKED_CRAWLABLE"); // /admin/ is now crawlable
+  });
+});

@@ -25,6 +25,8 @@ export interface RobotsCheckInput {
   strict: boolean;
   /** Opt in to a legitimate site-wide `Disallow: /` (e.g. a private app). */
   allowCatchallDisallow: boolean;
+  /** HTTP status the robots.txt was served with (URL mode only). */
+  httpStatus?: number;
 }
 
 function resolveTarget(target: string, origin: string): string | null {
@@ -41,7 +43,30 @@ function isGoogleAgent(ua: string): boolean {
 
 export function checkRobots(input: RobotsCheckInput): Report {
   const report = new Report({ name: "validate-robots", strict: input.strict });
-  const { content, robotsUrl, origin, userAgent } = input;
+  const { robotsUrl, origin, userAgent, httpStatus } = input;
+  let content = input.content;
+
+  // How Google treats an unsuccessful robots.txt fetch (RFC 9309 §2.3.1):
+  //   5xx / 429 → the whole site is treated as DISALLOWED — a de-indexing outage.
+  //   other 4xx → as if no robots.txt exists — everything is crawlable.
+  if (httpStatus !== undefined && (httpStatus >= 500 || httpStatus === 429)) {
+    report.error(
+      "ROBOTS_SERVER_ERROR",
+      `robots.txt returned HTTP ${httpStatus}; Google treats this as disallowing the entire site`,
+      robotsUrl,
+      { status: httpStatus },
+    );
+    return report;
+  }
+  if (httpStatus !== undefined && httpStatus >= 400) {
+    report.warn(
+      "ROBOTS_NOT_FOUND",
+      `robots.txt returned HTTP ${httpStatus}; crawlers treat the site as fully crawlable`,
+      robotsUrl,
+      { status: httpStatus },
+    );
+    content = ""; // never parse the error page as robots rules
+  }
 
   const structure = parseRobotsStructure(content);
   const robots = createRobots(robotsUrl, content);

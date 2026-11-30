@@ -9,6 +9,12 @@
   `User-agent: *` shipping to production. (`ROBOTS_CATCHALL_DISALLOW`)
 - **A root block scoped to a specific agent** — `Disallow: /` under
   `User-agent: Googlebot`. (`ROBOTS_ROOT_BLOCKED`)
+- **robots.txt answering 5xx or 429** — Google treats an erroring robots.txt
+  as *disallow everything*, so a flaky origin de-indexes the site.
+  (`ROBOTS_SERVER_ERROR`, URL mode)
+- **robots.txt answering 404/other 4xx** — crawlers then treat the site as
+  fully crawlable; the error page is never parsed as rules, and `blocked`
+  assertions still run against the empty rule set. (`ROBOTS_NOT_FOUND`, warning)
 - **A legacy rule that silently blocks a business-critical URL** — assert it
   stays crawlable via `allowed`. (`ROBOTS_ALLOWED_BLOCKED`)
 - **A URL that should be blocked but isn't** via `blocked`.
