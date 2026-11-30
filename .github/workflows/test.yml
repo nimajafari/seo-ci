@@ -134,6 +134,13 @@ jobs:
           robots: ${{ env.BASE }}/broken/robots.txt
           allowed: /products/widget
 
+      - name: validate-robots (broken, robots.txt answers 503)
+        id: robots_outage
+        continue-on-error: true
+        uses: ./actions/validate-robots
+        with:
+          robots: ${{ env.BASE }}/broken/outage/robots.txt
+
       - name: audit-sitemap (broken)
         id: sitemap
         continue-on-error: true
@@ -199,6 +206,7 @@ jobs:
             fi
           }
           assert_failed "${{ steps.robots.outcome }}"     validate-robots
+          assert_failed "${{ steps.robots_outage.outcome }}" "validate-robots (503)"
           assert_failed "${{ steps.sitemap.outcome }}"    audit-sitemap
           assert_failed "${{ steps.canonicals.outcome }}" assert-canonicals
           assert_failed "${{ steps.redirects.outcome }}"  check-redirect-chains
