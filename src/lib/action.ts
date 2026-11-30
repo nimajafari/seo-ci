@@ -6,6 +6,17 @@ import * as core from "@actions/core";
 import { writeFileSync } from "node:fs";
 import type { Finding, Report } from "./report";
 
+/**
+ * A misconfigured input. Reported as a one-line message, without a stack
+ * trace: the fix is in the caller's workflow file, not in this code.
+ */
+export class InputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InputError";
+  }
+}
+
 /** Split a multiline / comma / whitespace separated input into clean tokens. */
 export function splitList(value: string): string[] {
   return value
@@ -25,11 +36,24 @@ export function getBool(name: string, fallback = false): boolean {
   return raw === "true" || raw === "1" || raw === "yes";
 }
 
+/**
+ * A numeric input. Empty means `fallback`; anything else that isn't a finite
+ * number throws — a typo must not silently fall back to a default (or, for a
+ * budget, switch the check off).
+ */
 export function getNumber(name: string, fallback: number): number {
+  return getOptionalNumber(name) ?? fallback;
+}
+
+/** A numeric input that is `undefined` when empty, and throws when malformed. */
+export function getOptionalNumber(name: string): number | undefined {
   const raw = core.getInput(name).trim();
-  if (raw === "") return fallback;
+  if (raw === "") return undefined;
   const n = Number(raw);
-  return Number.isFinite(n) ? n : fallback;
+  if (!Number.isFinite(n)) {
+    throw new InputError(`Input \`${name}\` must be a number, got "${raw}"`);
+  }
+  return n;
 }
 
 export function getList(name: string): string[] {
@@ -162,6 +186,7 @@ export async function runAction(fn: () => Promise<Report> | Report): Promise<voi
     const report = await fn();
     finishAction(report);
   } catch (err) {
-    core.setFailed(err instanceof Error ? err.stack || err.message : String(err));
+    if (err instanceof InputError) core.setFailed(err.message);
+    else core.setFailed(err instanceof Error ? err.stack || err.message : String(err));
   }
 }

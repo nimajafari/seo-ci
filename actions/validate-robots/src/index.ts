@@ -1,13 +1,13 @@
 // validate-robots action entrypoint: read inputs, fetch/read the robots.txt,
 // run the pure check, and let finishAction emit annotations + outputs and set
 // the step's pass/fail state.
-import { getString, getList, getBool, runAction } from "../../../src/lib/action";
+import { getString, getList, getBool, runAction, InputError } from "../../../src/lib/action";
 import { loadResource, isUrl } from "../../../src/lib/http";
 import { checkRobots } from "./check";
 
 void runAction(async () => {
   const robotsInput = getString("robots");
-  if (!robotsInput) throw new Error("Input `robots` (file path or URL) is required");
+  if (!robotsInput) throw new InputError("Input `robots` (file path or URL) is required");
 
   const userAgent = getString("user-agent", "Googlebot");
   const strict = getBool("strict", false);
