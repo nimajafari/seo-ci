@@ -13,21 +13,7 @@ export interface CanonicalInput {
   canonicalCount: number;
 }
 
-/** Parse a canonical URL out of an HTTP `Link:` header, resolved against base. */
-export function parseLinkCanonical(linkHeader: string | null, baseUrl: string): string | null {
-  if (!linkHeader) return null;
-  for (const part of linkHeader.split(",")) {
-    const m = part.match(/<([^>]+)>\s*;\s*rel\s*=\s*"?\s*canonical\s*"?/i);
-    if (m) {
-      try {
-        return new URL(m[1].trim(), baseUrl).toString();
-      } catch {
-        return m[1].trim();
-      }
-    }
-  }
-  return null;
-}
+export { parseLinkCanonical } from "../../../src/lib/headers";
 
 /** Add canonical findings for one page to `report`. */
 export function evaluateCanonical(report: Report, input: CanonicalInput, form: CanonicalForm): void {

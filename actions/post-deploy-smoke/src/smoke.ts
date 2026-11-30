@@ -8,6 +8,7 @@ import { fetchResource } from "../../../src/lib/http";
 import { createRobots, rootBlockedFor, hasCatchAllDisallow, parseRobotsStructure, isUrlAllowed } from "../../../src/lib/robots";
 import { extractHtmlCanonical, extractMetaRobots } from "../../../src/lib/html";
 import { looksLikeStagingHost, hostOf } from "../../../src/lib/url";
+import { parseXRobotsTag, parseLinkCanonical } from "../../../src/lib/headers";
 
 export interface CriticalUrl {
   url: string;
@@ -138,11 +139,11 @@ async function checkCriticalUrl(
     report.error("SMOKE_ROBOTS_BLOCKED", `Indexable critical URL is blocked by production robots.txt for ${opts.userAgent}`, url);
   }
 
-  if (extractMetaRobots(res.body, opts.userAgent).noindex || /noindex|none/i.test(res.headers.get("x-robots-tag") || "")) {
+  if (extractMetaRobots(res.body, opts.userAgent).noindex || parseXRobotsTag(res.headers.get("x-robots-tag"), opts.userAgent).noindex) {
     report.error("SMOKE_NOINDEX", "Indexable URL serves noindex in production (header or meta) — likely leaked from a preview env", url);
   }
 
-  const canonical = extractHtmlCanonical(res.body, res.url);
+  const canonical = extractHtmlCanonical(res.body, res.url) ?? parseLinkCanonical(res.headers.get("link"), res.url);
   if (!canonical) {
     report.warn("SMOKE_CANONICAL_MISSING", "Indexable URL has no canonical in production", url);
   } else {
