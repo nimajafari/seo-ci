@@ -1,7 +1,6 @@
 // validate-robots action entrypoint: read inputs, fetch/read the robots.txt,
 // run the pure check, and let finishAction emit annotations + outputs and set
 // the step's pass/fail state.
-import * as core from "@actions/core";
 import { getString, getList, getBool, runAction } from "../../../src/lib/action";
 import { loadResource, isUrl } from "../../../src/lib/http";
 import { checkRobots } from "./check";
@@ -28,12 +27,7 @@ void runAction(async () => {
     robotsUrl = new URL("/robots.txt", origin).toString();
   }
 
-  const { body, fromUrl, result } = await loadResource(robotsInput, { userAgent });
-  if (fromUrl && result && result.status >= 400) {
-    core.warning(
-      `Fetching ${robotsInput} returned HTTP ${result.status}; treating as allow-all per spec`,
-    );
-  }
+  const { body, result } = await loadResource(robotsInput, { userAgent });
 
   return checkRobots({
     content: body,
@@ -44,5 +38,6 @@ void runAction(async () => {
     userAgent,
     strict,
     allowCatchallDisallow,
+    httpStatus: result?.status,
   });
 });
