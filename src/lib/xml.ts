@@ -120,12 +120,48 @@ export function parseSitemap(xml: string): ParsedSitemap {
   throw new XmlParseError("Root element is neither <urlset> nor <sitemapindex>");
 }
 
+// W3C Datetime profile (https://www.w3.org/TR/NOTE-datetime): YYYY, YYYY-MM,
+// YYYY-MM-DD, or a full date plus hh:mm[:ss[.s]] — and when a time is given,
+// a timezone designator is mandatory. The regex makes the designator optional
+// so a missing one can be reported separately (see classifyW3CDatetime).
 const W3C_DATETIME_RE =
-  /^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?)?$/;
+  /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+export type W3CDatetimeClass = "valid" | "no-timezone" | "invalid";
+
+/**
+ * Classify a <lastmod>. "no-timezone" is a time given without a timezone
+ * designator: off-spec, but common and tolerated by Google, so callers can
+ * treat it more leniently than an impossible or unparseable value.
+ */
+export function classifyW3CDatetime(value: string): W3CDatetimeClass {
+  const m = W3C_DATETIME_RE.exec(value);
+  if (!m || !componentsInRange(m)) return "invalid";
+  return m[4] !== undefined && m[7] === undefined ? "no-timezone" : "valid";
+}
 
 /** Validate a <lastmod> against the W3C Datetime profile sitemaps require. */
 export function isValidW3CDatetime(value: string): boolean {
-  if (!W3C_DATETIME_RE.test(value)) return false;
-  const ts = Date.parse(value);
-  return !Number.isNaN(ts);
+  return classifyW3CDatetime(value) === "valid";
+}
+
+function componentsInRange(m: RegExpExecArray): boolean {
+  const [, y, mo, d, hh, mm, ss, , tzh, tzm] = m;
+  const year = Number(y);
+  if (mo !== undefined) {
+    const month = Number(mo);
+    if (month < 1 || month > 12) return false;
+    if (d !== undefined) {
+      const day = Number(d);
+      if (day < 1 || day > daysInMonth(year, month)) return false;
+    }
+  }
+  if (hh !== undefined && (Number(hh) > 23 || Number(mm) > 59)) return false;
+  if (ss !== undefined && Number(ss) > 59) return false;
+  if (tzh !== undefined && (Number(tzh) > 23 || Number(tzm) > 59)) return false;
+  return true;
 }

@@ -30,6 +30,13 @@ inputs:
     description: "User-agent used for fetching and robots evaluation."
     required: false
     default: "Googlebot"
+  site-url:
+    description: >-
+      Production site URL (file mode). Sitemap URLs on any other host are
+      flagged, and robots rules are evaluated against this origin. When empty,
+      file mode infers the host from the first <loc>. Ignored in URL mode.
+    required: false
+    default: ""
   robots:
     description: "Optional robots.txt file path for robots-allowance checks in file mode (URL mode auto-fetches /robots.txt)."
     required: false
