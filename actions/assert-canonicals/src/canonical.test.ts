@@ -89,3 +89,12 @@ describe("assert-canonicals (URL mode, live fixture server)", () => {
     expect(r.findings.some((f) => f.code === "CANONICAL_MISSING")).toBe(true);
   });
 });
+
+describe("HTML canonical extraction is case- and token-tolerant", () => {
+  it("matches rel=Canonical and multi-token rel values", async () => {
+    const { extractHtmlCanonical, countHtmlCanonicals } = await import("../../../src/lib/html");
+    expect(extractHtmlCanonical('<link rel="Canonical" href="/a">', "https://x.com/")).toBe("https://x.com/a");
+    expect(countHtmlCanonicals('<link rel="canonical" href="/a"><link rel="CANONICAL" href="/b">')).toBe(2);
+    expect(extractHtmlCanonical('<link rel="noncanonical" href="/a">', "https://x.com/")).toBeNull();
+  });
+});

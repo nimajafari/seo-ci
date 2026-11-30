@@ -23,7 +23,7 @@ function load(html: string): cheerio.CheerioAPI {
 /** The href of <link rel="canonical">, resolved against `baseUrl` if given. */
 export function extractHtmlCanonical(html: string, baseUrl?: string): string | null {
   const $ = load(html);
-  const href = $('link[rel="canonical"]').first().attr("href");
+  const href = $('link[rel~="canonical" i]').first().attr("href");
   if (!href) return null;
   const trimmed = href.trim();
   if (!trimmed) return null;
@@ -39,7 +39,7 @@ export function extractHtmlCanonical(html: string, baseUrl?: string): string | n
 
 /** Count canonical links — more than one is itself a defect. */
 export function countHtmlCanonicals(html: string): number {
-  return load(html)('link[rel="canonical"]').length;
+  return load(html)('link[rel~="canonical" i]').length;
 }
 
 /**

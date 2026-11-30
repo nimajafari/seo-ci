@@ -17,12 +17,14 @@ leaked from a preview environment only shows up here.
 - **robots.txt content drift** — body sha256 ≠ `expected-hash`.
   (`SMOKE_ROBOTS_HASH`)
 - **Wrong status** on a critical URL. (`SMOKE_URL_STATUS`)
-- **Leaked `noindex`** on an indexable URL (header or meta).
-  (`SMOKE_NOINDEX`)
+- **Leaked `noindex`** on an indexable URL (meta, or an `X-Robots-Tag` that
+  applies to the evaluated agent — `max-image-preview:none` and other agents'
+  directives are not false positives). (`SMOKE_NOINDEX`)
 - **Indexable URL blocked by robots** in production.
   (`SMOKE_ROBOTS_BLOCKED`)
 - **Canonical pointing at a staging/preview host** — the preview env leaked.
-  (`SMOKE_CANONICAL_STAGING`, `SMOKE_CANONICAL_HOST`)
+  Read from the HTML `<link>`, falling back to the HTTP `Link:` header.
+  (`SMOKE_CANONICAL_STAGING`, `SMOKE_CANONICAL_HOST`, `SMOKE_CANONICAL_MISSING`)
 - **Multi-host drift** via `also-check` (e.g. apex vs `www`).
   (`SMOKE_ALT_HOST_CATCHALL`)
 
