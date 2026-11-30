@@ -15,7 +15,14 @@ export async function walkChain(from: string, opts: WalkOptions): Promise<Redire
   let current = from;
 
   for (let i = 0; i <= maxRedirects; i++) {
-    const res = await fetchManual(current, { userAgent: opts.userAgent });
+    let res;
+    try {
+      res = await fetchManual(current, { userAgent: opts.userAgent });
+    } catch (err) {
+      const cause = err instanceof Error ? ((err.cause as Error | undefined)?.message ?? err.message) : String(err);
+      chain.push({ url: current, status: 0, location: null, error: cause });
+      break;
+    }
     chain.push({ url: current, status: res.status, location: res.location });
 
     const isRedirect = res.status >= 300 && res.status < 400 && res.location;

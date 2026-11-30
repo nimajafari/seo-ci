@@ -7,8 +7,11 @@ import { urlsEquivalent, type CanonicalForm } from "../../../src/lib/url";
 
 export interface RedirectHop {
   url: string;
+  /** HTTP status; 0 when the request itself failed (see `error`). */
   status: number;
   location: string | null;
+  /** Network-level failure (DNS, TLS, timeout) for this hop. */
+  error?: string;
 }
 
 export interface ChainEvalOptions {
@@ -19,7 +22,7 @@ export interface ChainEvalOptions {
 
 /** Render a chain as `a (301) -> b (302) -> c (200)`. */
 export function renderChain(chain: RedirectHop[]): string {
-  return chain.map((h) => `${h.url} (${h.status})`).join(" -> ");
+  return chain.map((h) => `${h.url} (${h.error ? "fetch failed" : h.status})`).join(" -> ");
 }
 
 function isRedirect(status: number): boolean {
@@ -55,6 +58,11 @@ export function evaluateChain(report: Report, from: string, chain: RedirectHop[]
       from,
       { hops, chain },
     );
+  }
+
+  if (terminus.error) {
+    report.error("REDIRECT_FETCH_FAILED", `Request failed (${terminus.error}): ${rendered}`, from, { chain });
+    return;
   }
 
   if (terminus.status !== 200) {
