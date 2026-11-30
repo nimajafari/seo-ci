@@ -10,6 +10,11 @@ name: seo-gates
 # run-pre-deploy=false after you deploy (passing the production base-url). Each
 # step is skipped unless you provide the input it needs, so you only pay for the
 # gates you configure. See examples/consuming-workflow.yml.
+#
+# File-path inputs (./public/robots.txt, ./lhr.json, ...) are resolved in the
+# pre-deploy job's workspace, which starts empty: it checks out YOUR repository
+# (checkout: true) and, if you pass build-artifact, downloads that artifact from
+# the calling run so generated files exist too.
 
 on:
   workflow_call:
@@ -29,6 +34,20 @@ on:
       user-agent:
         type: string
         default: "Googlebot"
+
+      # ---- pre-deploy workspace ----
+      checkout:
+        description: "Check out the calling repository before the pre-deploy gates."
+        type: boolean
+        default: true
+      build-artifact:
+        description: "Name of an artifact uploaded earlier in the calling run (e.g. your built site) to download before the pre-deploy gates."
+        type: string
+        default: ""
+      build-artifact-path:
+        description: "Where to extract build-artifact, relative to the workspace."
+        type: string
+        default: "."
 
       # ---- pre-deploy inputs ----
       robots:
@@ -50,6 +69,10 @@ on:
       sitemap-sample:
         type: string
         default: "50"
+      site-url:
+        description: "Production site URL; in file mode, sitemap URLs must live on this host."
+        type: string
+        default: ""
       jsonld-urls:
         description: "URLs or HTML files to validate JSON-LD on (newline separated)."
         type: string
@@ -103,12 +126,29 @@ on:
         type: string
         default: "1"
 
-# Pin the action versions to the same ref consumers pin the workflow to.
+permissions:
+  contents: read
+
+# The gate actions are referenced at @v1, the major tag the release workflow
+# moves on every v1.x.y release, so they track the workflow ref consumers pin.
 jobs:
   pre-deploy-gates:
     if: ${{ inputs.run-pre-deploy }}
     runs-on: ubuntu-latest
     steps:
+      - name: Check out calling repository
+        if: ${{ inputs.checkout }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download build artifact
+        if: ${{ inputs.build-artifact != '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.build-artifact }}
+          path: ${{ inputs.build-artifact-path }}
+
       - name: validate-robots
         if: ${{ inputs.robots != '' }}
         uses: nimajafari/seo-ci/actions/validate-robots@v1
@@ -125,6 +165,8 @@ jobs:
         with:
           sitemap: ${{ inputs.sitemap }}
           sample: ${{ inputs.sitemap-sample }}
+          site-url: ${{ inputs.site-url }}
+          robots: ${{ inputs.robots }}
           user-agent: ${{ inputs.user-agent }}
           strict: ${{ inputs.strict }}
 
@@ -134,6 +176,7 @@ jobs:
         with:
           urls: ${{ inputs.jsonld-urls }}
           consistency: ${{ inputs.jsonld-consistency }}
+          user-agent: ${{ inputs.user-agent }}
           strict: ${{ inputs.strict }}
 
       - name: lighthouse-budgets
@@ -151,7 +194,7 @@ jobs:
 
       - name: Upload Lighthouse report
         if: ${{ always() && (inputs.lighthouse-report != '' || inputs.lighthouse-urls != '') }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-report
           path: lighthouse-report.json
