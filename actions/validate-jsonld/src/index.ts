@@ -1,8 +1,8 @@
 // validate-jsonld entrypoint: load each URL or HTML file, then run the pure
 // validator over the collected documents.
-import { getList, getBool, runAction } from "../../../src/lib/action";
-import { loadResource } from "../../../src/lib/http";
-import { validateJsonLd, type JsonLdSource } from "./jsonld";
+import { getList, getBool, getString, runAction } from "../../../src/lib/action";
+import { validateJsonLd } from "./jsonld";
+import { loadSources } from "./load";
 
 void runAction(async () => {
   const sources = getList("urls");
@@ -10,13 +10,8 @@ void runAction(async () => {
 
   const consistency = getBool("consistency", false);
   const strict = getBool("strict", false);
-  const userAgent = "Googlebot";
+  const userAgent = getString("user-agent", "Googlebot");
 
-  const items: JsonLdSource[] = [];
-  for (const source of sources) {
-    const { body } = await loadResource(source, { userAgent });
-    items.push({ source, html: body });
-  }
-
-  return validateJsonLd(items, { consistency, strict });
+  const { items, report } = await loadSources(sources, { userAgent, strict });
+  return report.merge(validateJsonLd(items, { consistency, strict }));
 });
