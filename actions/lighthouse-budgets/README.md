@@ -15,7 +15,13 @@ A regression in any budgeted metric:
 | TTFB | 800 ms | `LH_TTFB_BUDGET` | `server-response-time` → `time-to-first-byte` |
 
 A budgeted metric absent from the report is a notice (`LH_METRIC_MISSING`).
-Set any budget input to an empty string to skip that metric.
+Set any budget input to an empty string to skip that metric; a value that isn't
+a number (e.g. `2.5s`) fails the step rather than silently disabling the budget.
+
+Lab runs rarely contain a real INP, so INP falls back to Total Blocking Time.
+When it does, the finding says `INP (lab proxy: TBT)` and the JSON detail names
+the audit used, so nobody chases an INP regression that is really main-thread
+blocking.
 
 ## Two modes
 
@@ -32,7 +38,8 @@ already produced:
 
 **Collection mode.** Let the action spawn `@lhci/cli` to produce a fresh report
 (**requires Chrome on the runner**; `@lhci/cli` is spawned as a subprocess, not
-bundled):
+bundled, and pinned to a fixed version so a run never executes whatever is
+latest on npm):
 
 ```yaml
 - uses: nimajafari/seo-ci/actions/lighthouse-budgets@v1
@@ -42,7 +49,7 @@ bundled):
       https://www.example.com/products/widget
     runs: "3"
     report-path: lhr.json
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: always()
   with:
     name: lighthouse-report

@@ -16,6 +16,8 @@ export interface Metrics {
   ttfb?: number; // ms
   /** Metric keys whose audit (and all fallbacks) was absent from the LHR. */
   missing: string[];
+  /** The audit id each present metric was read from (reveals fallbacks). */
+  sources: Partial<Record<keyof Budgets, string>>;
 }
 
 export interface Budgets {
@@ -34,22 +36,32 @@ const AUDIT_IDS: Record<keyof Budgets, string[]> = {
   ttfb: ["server-response-time", "time-to-first-byte"],
 };
 
-function readAudit(lhr: Lhr, ids: string[]): number | undefined {
+function readAudit(lhr: Lhr, ids: string[]): { value: number; id: string } | undefined {
   for (const id of ids) {
     const v = lhr.audits?.[id]?.numericValue;
-    if (typeof v === "number") return v;
+    if (typeof v === "number") return { value: v, id };
   }
   return undefined;
 }
 
 export function extractMetrics(lhr: Lhr): Metrics {
-  const metrics: Metrics = { missing: [] };
+  const metrics: Metrics = { missing: [], sources: {} };
   for (const key of Object.keys(AUDIT_IDS) as (keyof Budgets)[]) {
-    const value = readAudit(lhr, AUDIT_IDS[key]);
-    if (value === undefined) metrics.missing.push(key);
-    else metrics[key] = value;
+    const found = readAudit(lhr, AUDIT_IDS[key]);
+    if (found === undefined) {
+      metrics.missing.push(key);
+    } else {
+      metrics[key] = found.value;
+      metrics.sources[key] = found.id;
+    }
   }
   return metrics;
+}
+
+/** Display name for a metric, naming the lab proxy when a fallback was used. */
+function metricLabel(key: keyof Budgets, metrics: Metrics): string {
+  if (key === "inp" && metrics.sources.inp === "total-blocking-time") return "INP (lab proxy: TBT)";
+  return key.toUpperCase();
 }
 
 const UNIT: Record<keyof Budgets, string> = { lcp: "ms", cls: "", inp: "ms", ttfb: "ms" };
@@ -89,9 +101,9 @@ export function evaluateBudgets(
     if (value > budget) {
       report.error(
         CODE[key],
-        `${key.toUpperCase()} ${fmt(key, value)} exceeds budget ${fmt(key, budget)}`,
+        `${metricLabel(key, metrics)} ${fmt(key, value)} exceeds budget ${fmt(key, budget)}`,
         target,
-        { metric: key, value, budget },
+        { metric: key, value, budget, audit: metrics.sources[key] },
       );
     }
   }
