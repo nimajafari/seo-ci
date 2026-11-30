@@ -31,7 +31,7 @@ for (const name of actions) {
       outfile,
       bundle: true,
       platform: "node",
-      target: "node20",
+      target: "node24",
       format: "cjs",
       minify: false,
       sourcemap: false,
