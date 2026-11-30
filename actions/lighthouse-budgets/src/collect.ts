@@ -6,6 +6,12 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
+/**
+ * Pinned so a CI run never executes whatever `@lhci/cli` happens to be latest
+ * on npm. Keep in step with the optionalDependency in package.json.
+ */
+export const LHCI_VERSION = "0.16.1";
+
 export interface CollectOptions {
   runs: number;
   outputDir: string;
@@ -20,7 +26,7 @@ export function collectLhr(urls: string[], opts: CollectOptions): string {
 
   const args = [
     "--yes",
-    "@lhci/cli",
+    `@lhci/cli@${LHCI_VERSION}`,
     "collect",
     `--numberOfRuns=${opts.runs}`,
     ...urls.map((u) => `--url=${u}`),

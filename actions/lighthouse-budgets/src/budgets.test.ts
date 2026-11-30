@@ -58,3 +58,18 @@ describe("evaluateBudgets", () => {
     expect(report.findings.some((f) => f.code === "LH_METRIC_MISSING")).toBe(true);
   });
 });
+
+describe("lab-proxy labelling", () => {
+  it("names TBT when it stood in for INP", () => {
+    const m = extractMetrics({ audits: { "total-blocking-time": { numericValue: 900 } } });
+    expect(m.sources.inp).toBe("total-blocking-time");
+    const report = evaluateBudgets(m, { inp: 200 }, { strict: false });
+    expect(report.findings[0].message).toContain("INP (lab proxy: TBT)");
+  });
+
+  it("uses the plain name for a real INP audit", () => {
+    const m = extractMetrics({ audits: { "interaction-to-next-paint": { numericValue: 900 } } });
+    const report = evaluateBudgets(m, { inp: 200 }, { strict: false });
+    expect(report.findings[0].message).toMatch(/^INP 900ms/);
+  });
+});
