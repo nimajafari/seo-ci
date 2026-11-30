@@ -11,8 +11,11 @@
 - **Broken terminus** — the chain ends at a 404/5xx instead of 200.
   (`REDIRECT_BAD_TERMINUS`)
 - **Redirect loops** (`REDIRECT_LOOP`).
-- **Wrong destination** — lands somewhere other than the expected `to`.
-  (`REDIRECT_WRONG_TARGET`)
+- **Wrong destination** — lands somewhere other than the expected `to`, which
+  may be relative to `from`. (`REDIRECT_WRONG_TARGET`)
+- **Network failure** mid-chain (DNS, TLS, refused, timeout) — reported with
+  the partial chain; the remaining routes are still checked.
+  (`REDIRECT_FETCH_FAILED`)
 
 On failure the **full chain** is reported, e.g.
 `http://x/p (301) -> https://x/p (301) -> https://www.x/p (301) -> https://www.x/p/ (200)`.

@@ -1,5 +1,5 @@
 // HTTP and resource-loading helpers shared by the gates. Built on Node's global
-// fetch (Node 20+). Redirect-following is always explicit: callers that walk
+// fetch (Node 24 on the Actions runner). Redirect-following is always explicit: callers that walk
 // chains use `fetchManual` so a multi-hop redirect can never be hidden.
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
@@ -85,6 +85,8 @@ export async function fetchManual(url: string, opts: FetchOptions = {}): Promise
       },
     });
     const loc = res.headers.get("location");
+    // The body is never read here; cancel it so undici can release the socket.
+    await res.body?.cancel().catch(() => {});
     return {
       url,
       status: res.status,

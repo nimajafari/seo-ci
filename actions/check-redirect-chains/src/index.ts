@@ -16,7 +16,14 @@ void runAction(async () => {
 
   for (const route of routes) {
     const chain = await walkChain(route.left, { userAgent });
-    evaluateChain(report, route.left, chain, { maxHops, expectedTo: route.right });
+    let expectedTo: string | undefined;
+    try {
+      // `to` may be relative to `from` (e.g. `http://example.com/old -> /new`).
+      expectedTo = route.right ? new URL(route.right, route.left).toString() : undefined;
+    } catch {
+      throw new Error(`Route "${route.left} -> ${route.right}" needs an absolute \`from\` URL`);
+    }
+    evaluateChain(report, route.left, chain, { maxHops, expectedTo });
   }
 
   return report;
