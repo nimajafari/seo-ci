@@ -1,0 +1,65 @@
+name: release
+
+# Publishes a release when a semver tag is pushed, then moves the floating
+# major tag (v1, v2, ...) to it. Consumers pin `@v1` — for the actions and for
+# the reusable workflow, which itself calls the actions at `@v1` — so the major
+# tag must always point at a release whose committed dist/ matches its source.
+#
+#   git tag -a v1.1.0 -m "v1.1.0" && git push origin v1.1.0
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+      - name: Verify committed dist matches source
+        run: |
+          if ! git diff --quiet -- 'actions/*/dist'; then
+            echo "::error::Tag ${GITHUB_REF_NAME} has stale dist/ bundles. Run 'npm run build', commit, and re-tag."
+            git --no-pager diff --stat -- 'actions/*/dist'
+            exit 1
+          fi
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --verify-tag --generate-notes --title "$TAG"
+      - name: Move the major tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          major="${TAG%%.*}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -fa "$major" -m "$major -> $TAG" "$TAG^{commit}"
+          git push origin "refs/tags/$major" --force
+          echo "Moved $major to $TAG"
