@@ -29,6 +29,16 @@ Conventions it implements:
 | `http://seo-ci.test` in any text body or header | rewritten to the live origin, so fixtures can use absolute URLs on an ephemeral port |
 | `GET /<name>.gz` | gzips `<name>` on the fly, served as `application/gzip` (consumer must gunzip) |
 
+## Traps in the good fixtures
+
+Some `good/` fixtures carry signals a naive gate would misread, so the positive
+job also proves there are no false positives:
+
+| File | Looks suspicious, but is fine |
+| --- | --- |
+| `good/robots.txt` | `Disallow: /` scoped to one scraper, not `*` |
+| `good/page-2.html` (sidecar) | `X-Robots-Tag: max-image-preview:none, bingbot: noindex` — no `noindex` for Googlebot |
+
 ## What each broken fixture plants
 
 | File | Planted defect | Caught by |
@@ -44,3 +54,4 @@ Conventions it implements:
 | `broken/jsonld-bad-shape.html` | valid JSON, invalid schema.org shape | validate-jsonld |
 | `broken/jsonld-inconsistent.html` | markup describes data not on the page | validate-jsonld (consistency mode) |
 | `broken/lhr-bad.json` | LCP/INP/CLS/TTFB over budget | lighthouse-budgets |
+| `broken/outage/robots.txt` (sidecar only) | robots.txt answers HTTP 503 — Google treats the whole site as disallowed | validate-robots |
