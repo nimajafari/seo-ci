@@ -42,10 +42,25 @@ Gate your pipeline in two phases around your deploy. In your repo's
 
 ```yaml
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci && npm run build          # writes ./public (and ./lhr.json)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: |
+            public/
+            lhr.json
+
   pre-deploy:
+    needs: build
     uses: nimajafari/seo-ci/.github/workflows/seo-gates.yml@v1
     with:
       run-post-deploy: false
+      build-artifact: site                    # downloaded before the gates run
+      site-url: https://www.example.com
       robots: ./public/robots.txt
       sitemap: ./public/sitemap.xml
       jsonld-urls: |
@@ -70,7 +85,10 @@ jobs:
         http://example.com/ -> https://www.example.com/
 ```
 
-A complete, annotated version is in
+The reusable workflow's jobs run on a **fresh runner**. The pre-deploy job
+checks out your repository (`checkout: true`, the default) and downloads
+`build-artifact` if you name one, so file paths like `./public/robots.txt`
+resolve to the files you built. A complete, annotated version is in
 [`examples/consuming-workflow.yml`](examples/consuming-workflow.yml).
 
 ### Option B — a single action, standalone
@@ -86,6 +104,16 @@ Every action works in isolation:
     blocked: |
       https://www.example.com/admin/
 ```
+
+## Versioning
+
+Releases follow semver. Each `vX.Y.Z` tag publishes a GitHub release and moves
+the floating major tag (`v1`) to it, so `@v1` picks up fixes and new checks
+without breaking input or output contracts. For full control, pin a release tag
+(`@v1.1.0`) or a commit SHA. Note that the reusable workflow calls the actions
+at `@v1`, so pinning *it* to a SHA still runs the latest v1 actions. Pin the
+actions individually (Option B) if you need everything frozen. See
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Per-action reference
 
@@ -148,6 +176,8 @@ PR. No proprietary credentials are needed to run any of it.
   `*`.
 
 ## Development
+
+Requires Node 24, the runtime the actions run on.
 
 ```bash
 npm ci

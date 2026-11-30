@@ -2,11 +2,17 @@
 #
 # Drop this in your repo as .github/workflows/deploy.yml (adapt to taste).
 # It runs the seo-ci gates in two phases around your own deploy:
-#   1. pre-deploy gates against the build artifact (blocking),
+#   0. build the site and upload it as an artifact,
+#   1. pre-deploy gates against that build artifact (blocking),
 #   2. your deploy,
 #   3. post-deploy gates against the live site (blocking).
 #
-# Pin `@v1` to a tag/SHA you trust.
+# The reusable workflow runs on a fresh runner: it checks out your repository
+# and downloads `build-artifact`, so ./public/... paths resolve there exactly as
+# they did in your build job.
+#
+# `@v1` tracks the latest v1.x.y release; pin a full tag (e.g. @v1.1.0) or a
+# commit SHA if you want to review every update.
 
 name: deploy
 
@@ -18,12 +24,34 @@ permissions:
   contents: read
 
 jobs:
+  # 0. Build once; every later job uses exactly these bytes.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci && npm run build   # <- your build; writes ./public
+      # Optional: produce ./lhr.json here, e.g. by running Lighthouse against
+      # a local preview server of ./public.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          # Two paths share the repo root, so the artifact keeps public/ and
+          # lhr.json at their relative locations.
+          path: |
+            public/
+            lhr.json
+          if-no-files-found: error
+
   # 1. Gate the BUILD before anything ships.
   pre-deploy:
+    needs: build
     uses: nimajafari/seo-ci/.github/workflows/seo-gates.yml@v1
     with:
       run-post-deploy: false
       strict: false
+      build-artifact: site
+      # The host sitemap URLs must live on (file mode).
+      site-url: https://www.example.com
       # Validate the robots.txt and sitemap you are about to publish.
       robots: ./public/robots.txt
       robots-allowed: |
@@ -48,7 +76,7 @@ jobs:
     needs: pre-deploy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy to production
         run: ./scripts/deploy.sh   # <- your deploy
 
