@@ -1,6 +1,7 @@
 // Pure, network-free sitemap checks. The orchestration that fetches sitemaps
 // and sampled URLs lives in ./audit.ts; everything here is directly unit-tested.
-import { isValidW3CDatetime, type SitemapUrlEntry } from "../../../src/lib/xml";
+import { classifyW3CDatetime, type SitemapUrlEntry } from "../../../src/lib/xml";
+import { parseXRobotsTag } from "../../../src/lib/headers";
 import { urlsEquivalent, looksLikeStagingHost, hostOf, type CanonicalForm } from "../../../src/lib/url";
 
 /** Sitemaps protocol hard limits. */
@@ -15,9 +16,14 @@ export function exceedsSizeLimit(byteLength: number): boolean {
   return byteLength > MAX_UNCOMPRESSED_BYTES;
 }
 
-/** The entries whose <lastmod> is present but not a valid W3C datetime. */
+/** The entries whose <lastmod> is present but not a parseable, possible W3C datetime. */
 export function invalidLastmods(entries: SitemapUrlEntry[]): SitemapUrlEntry[] {
-  return entries.filter((e) => e.lastmod !== undefined && !isValidW3CDatetime(e.lastmod));
+  return entries.filter((e) => e.lastmod !== undefined && classifyW3CDatetime(e.lastmod) === "invalid");
+}
+
+/** The entries whose <lastmod> has a time but no timezone designator (off-spec, tolerated). */
+export function timezonelessLastmods(entries: SitemapUrlEntry[]): SitemapUrlEntry[] {
+  return entries.filter((e) => e.lastmod !== undefined && classifyW3CDatetime(e.lastmod) === "no-timezone");
 }
 
 /**
@@ -28,7 +34,7 @@ export function invalidLastmods(entries: SitemapUrlEntry[]): SitemapUrlEntry[] {
 export function looksLikeDeployTimestamp(entries: SitemapUrlEntry[], windowMs = 120_000): boolean {
   const times = entries
     .map((e) => e.lastmod)
-    .filter((v): v is string => !!v && isValidW3CDatetime(v))
+    .filter((v): v is string => !!v && classifyW3CDatetime(v) !== "invalid")
     .map((v) => Date.parse(v))
     .filter((t) => !Number.isNaN(t));
   if (times.length < 3) return false;
@@ -64,8 +70,7 @@ export function contentTypeIsXml(contentType: string | null): boolean {
   return ct.includes("xml") || ct.includes("gzip");
 }
 
-/** Parse an `X-Robots-Tag` header value for a noindex directive. */
-export function headerSaysNoindex(xRobotsTag: string | null): boolean {
-  if (!xRobotsTag) return false;
-  return /\bnoindex\b|\bnone\b/i.test(xRobotsTag);
+/** Does an `X-Robots-Tag` header carry a noindex that applies to `userAgent`? */
+export function headerSaysNoindex(xRobotsTag: string | null, userAgent = "googlebot"): boolean {
+  return parseXRobotsTag(xRobotsTag, userAgent).noindex;
 }

@@ -13,6 +13,7 @@ void runAction(async () => {
   const maxRedirectHops = getNumber("max-redirect-hops", 0);
   const userAgent = getString("user-agent", "Googlebot");
   const strict = getBool("strict", false);
+  const siteUrl = getString("site-url") || undefined;
 
   // In file mode, optionally evaluate robots from a local file too.
   const robotsInput = getString("robots");
@@ -28,5 +29,6 @@ void runAction(async () => {
     userAgent,
     strict,
     robotsContent,
+    siteUrl,
   });
 });

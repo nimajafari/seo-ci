@@ -62,12 +62,30 @@ describe("XML hardening", () => {
 
 describe("isValidW3CDatetime", () => {
   it("accepts valid W3C datetimes", () => {
-    for (const v of ["2026", "2026-01", "2026-01-02", "2026-01-02T10:00:00Z", "2026-01-02T10:00:00+01:00"]) {
+    for (const v of [
+      "2026",
+      "2026-01",
+      "2026-01-02",
+      "2028-02-29",
+      "2026-01-02T10:00Z",
+      "2026-01-02T10:00:00Z",
+      "2026-01-02T10:00:00.123+01:00",
+    ]) {
       expect(isValidW3CDatetime(v)).toBe(true);
     }
   });
   it("rejects malformed or impossible dates", () => {
-    for (const v of ["2026/01/02", "Jan 2 2026", "2026-13-99", "not-a-date"]) {
+    for (const v of [
+      "2026/01/02",
+      "Jan 2 2026",
+      "2026-13-99",
+      "not-a-date",
+      "2026-02-30", // impossible calendar day
+      "2025-02-29", // not a leap year
+      "2026-04-31",
+      "2026-01-02T10:00", // time without a timezone designator
+      "2026-01-02T25:00:00Z",
+    ]) {
       expect(isValidW3CDatetime(v)).toBe(false);
     }
   });

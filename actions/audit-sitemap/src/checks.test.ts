@@ -3,6 +3,7 @@ import {
   exceedsUrlLimit,
   exceedsSizeLimit,
   invalidLastmods,
+  timezonelessLastmods,
   looksLikeDeployTimestamp,
   classifyLocHost,
   canonicalMatches,
@@ -76,5 +77,21 @@ describe("contentTypeIsXml / headerSaysNoindex", () => {
     expect(headerSaysNoindex("noindex, nofollow")).toBe(true);
     expect(headerSaysNoindex("all")).toBe(false);
     expect(headerSaysNoindex(null)).toBe(false);
+  });
+});
+
+describe("lastmod timezone leniency", () => {
+  it("separates a missing timezone (warning) from an impossible date (error)", () => {
+    const entries = [u("https://x.com/a", "2026-01-02T10:00:00"), u("https://x.com/b", "2026-02-30")];
+    expect(invalidLastmods(entries).map((e) => e.loc)).toEqual(["https://x.com/b"]);
+    expect(timezonelessLastmods(entries).map((e) => e.loc)).toEqual(["https://x.com/a"]);
+  });
+});
+
+describe("headerSaysNoindex respects scope and valued directives", () => {
+  it("ignores max-image-preview:none and other agents' noindex", () => {
+    expect(headerSaysNoindex("max-image-preview:none")).toBe(false);
+    expect(headerSaysNoindex("bingbot: noindex", "Googlebot")).toBe(false);
+    expect(headerSaysNoindex("googlebot: noindex", "Googlebot")).toBe(true);
   });
 });

@@ -8,10 +8,12 @@ import { parseSitemap, XmlSecurityError, XmlParseError } from "../../../src/lib/
 import { createRobots, isUrlAllowed, type RobotsChecker } from "../../../src/lib/robots";
 import { extractHtmlCanonical, extractMetaRobots } from "../../../src/lib/html";
 import { hostOf, type CanonicalForm } from "../../../src/lib/url";
+import { parseLinkCanonical } from "../../../src/lib/headers";
 import {
   exceedsUrlLimit,
   exceedsSizeLimit,
   invalidLastmods,
+  timezonelessLastmods,
   looksLikeDeployTimestamp,
   classifyLocHost,
   canonicalMatches,
@@ -27,18 +29,32 @@ export interface SitemapAuditOptions {
   strict: boolean;
   /** Pre-supplied robots.txt (file mode); otherwise fetched from the origin. */
   robotsContent?: string;
+  /**
+   * Production site URL. In file mode it is the host sitemap URLs must live on
+   * and the origin robots.txt rules are evaluated against. Without it, file mode
+   * infers the host from the first <loc>. Ignored in URL mode.
+   */
+  siteUrl?: string;
 }
 
 const MAX_DEPTH = 4;
 
 export async function auditSitemap(sitemap: string, opts: SitemapAuditOptions): Promise<Report> {
   const report = new Report({ name: "audit-sitemap", strict: opts.strict });
-  const rootHost = hostOf(isUrl(sitemap) ? sitemap : `https://example.com/${sitemap}`);
+  // URL mode: the sitemap's own host. File mode: --site-url, else inferred from
+  // the first <loc> (see processSitemap). Never a placeholder host — that would
+  // flag every real URL as foreign and silently disable robots matching.
+  const rootHost = isUrl(sitemap) ? hostOf(sitemap) : opts.siteUrl ? hostOf(opts.siteUrl) : null;
+  const ctx: Ctx = { report, robots: null, rootHost, opts, seen: new Set<string>() };
 
-  const robots = await loadRobots(sitemap, opts);
-  const seen = new Set<string>();
+  if (!isUrl(sitemap) && opts.robotsContent != null && !rootHost) {
+    // Defer: robots rules need an origin, which we infer from the first <loc>.
+    ctx.pendingRobots = opts.robotsContent;
+  } else {
+    ctx.robots = await loadRobots(sitemap, opts);
+  }
 
-  await processSitemap(sitemap, 0, { report, robots, rootHost, opts, seen });
+  await processSitemap(sitemap, 0, ctx);
   return report;
 }
 
@@ -48,12 +64,22 @@ interface Ctx {
   rootHost: string | null;
   opts: SitemapAuditOptions;
   seen: Set<string>;
+  /** File-mode robots.txt waiting for an inferred origin. */
+  pendingRobots?: string;
+}
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
 }
 
 async function loadRobots(sitemap: string, opts: SitemapAuditOptions): Promise<RobotsChecker | null> {
   if (opts.robotsContent != null) {
-    const base = isUrl(sitemap) ? sitemap : "https://example.com/robots.txt";
-    return createRobots(base, opts.robotsContent);
+    const base = isUrl(sitemap) ? sitemap : opts.siteUrl;
+    return base ? createRobots(new URL("/robots.txt", base).toString(), opts.robotsContent) : null;
   }
   if (!isUrl(sitemap)) return null;
   try {
@@ -116,9 +142,34 @@ async function processSitemap(sitemap: string, depth: number, ctx: Ctx): Promise
     return;
   }
 
+  // File mode without --site-url: take the production host from the first <loc>.
+  if (ctx.rootHost === null && !isUrl(sitemap)) {
+    const firstOrigin = parsed.entries.map((e) => originOf(e.loc)).find((o): o is string => !!o);
+    const firstHost = firstOrigin ? hostOf(firstOrigin) : null;
+    if (firstOrigin && firstHost) {
+      ctx.rootHost = firstHost;
+      report.notice(
+        "SITEMAP_HOST_INFERRED",
+        `No site-url given; treating ${firstHost} (from the first <loc>) as the production host`,
+        sitemap,
+      );
+      if (ctx.pendingRobots != null) {
+        ctx.robots = createRobots(`${firstOrigin}/robots.txt`, ctx.pendingRobots);
+        ctx.pendingRobots = undefined;
+      }
+    }
+  }
+
   // Validate <lastmod> across all entries (cheap, do it for the whole set).
   for (const bad of invalidLastmods(parsed.entries)) {
     report.error("SITEMAP_LASTMOD_INVALID", `Invalid <lastmod> "${bad.lastmod}" (not a W3C datetime)`, bad.loc);
+  }
+  for (const loose of timezonelessLastmods(parsed.entries)) {
+    report.warn(
+      "SITEMAP_LASTMOD_NO_TIMEZONE",
+      `<lastmod> "${loose.lastmod}" has a time but no timezone designator; crawlers must guess the offset`,
+      loose.loc,
+    );
   }
 
   if (parsed.kind === "sitemapindex") {
@@ -212,12 +263,15 @@ async function auditUrl(loc: string, ctx: Ctx): Promise<void> {
     return;
   }
 
-  if (headerSaysNoindex(res.headers.get("x-robots-tag")) || extractMetaRobots(res.body, opts.userAgent).noindex) {
+  if (headerSaysNoindex(res.headers.get("x-robots-tag"), opts.userAgent) || extractMetaRobots(res.body, opts.userAgent).noindex) {
     report.error("SITEMAP_NOINDEX", "Sitemap URL is marked noindex (header or meta) — it should not be in the sitemap", loc);
   }
 
-  const canonical = extractHtmlCanonical(res.body, res.url) ?? linkHeaderCanonical(res.headers.get("link"), res.url);
-  if (canonical && !canonicalMatches(canonical, loc, opts.canonicalForm)) {
+  // Compare against where the URL actually landed: when redirects are allowed,
+  // the destination page rightly canonicalizes to itself, not to `loc`.
+  const finalUrl = res.url || loc;
+  const canonical = extractHtmlCanonical(res.body, finalUrl) ?? parseLinkCanonical(res.headers.get("link"), finalUrl);
+  if (canonical && !canonicalMatches(canonical, finalUrl, opts.canonicalForm)) {
     report.error("SITEMAP_CANONICAL_MISMATCH", `Sitemap URL canonicalizes to a different URL (${canonical})`, loc);
   }
 }
@@ -230,18 +284,5 @@ function resolveLoc(loc: string, parentUrl: string): string {
   }
 }
 
-/** Extract the canonical from an HTTP `Link:` header, if present. */
-export function linkHeaderCanonical(linkHeader: string | null, baseUrl: string): string | null {
-  if (!linkHeader) return null;
-  for (const part of linkHeader.split(",")) {
-    const m = part.match(/<([^>]+)>\s*;\s*rel\s*=\s*"?canonical"?/i);
-    if (m) {
-      try {
-        return new URL(m[1].trim(), baseUrl).toString();
-      } catch {
-        return m[1].trim();
-      }
-    }
-  }
-  return null;
-}
+/** Kept for API compatibility; the shared parser lives in src/lib/headers. */
+export { parseLinkCanonical as linkHeaderCanonical } from "../../../src/lib/headers";
